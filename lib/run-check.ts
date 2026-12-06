@@ -41,7 +41,7 @@ export async function runCheck(input: string): Promise<Report> {
     throw new CheckError(
       homeResponse.status === 404
         ? "That page wasn't found. Check the address and try again."
-        : "The website refused the check. It may be blocking automated visits, so try again later.",
+        : "This website didn't let our checker in. Lots of sites turn away automatic visits, so this doesn't mean anything is wrong with yours.",
       422,
     );
   }

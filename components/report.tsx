@@ -1,4 +1,6 @@
-import { memo, useEffect, useState } from "react";
+"use client";
+
+import { memo, useEffect, useState, type ReactNode } from "react";
 
 import type { CheckResult, CheckStatus, Report } from "@/lib/types";
 import { checkLinkPath } from "@/lib/url";
@@ -148,12 +150,22 @@ function CopyCheckLink({ value }: { value: string }) {
 export const ReportView = memo(function ReportView({
   report,
   linkValue,
+  sample = false,
+  children,
 }: {
   report: Report;
   linkValue: string;
+  /** The made-up example on the landing page: no live links, no id. */
+  sample?: boolean;
+  /** Shown straight after the score card, before the long checklist. */
+  children?: ReactNode;
 }) {
   return (
-    <section id="result" className="scroll-mt-6" aria-live="polite">
+    <section
+      id={sample ? undefined : "result"}
+      className="scroll-mt-6"
+      aria-live={sample ? undefined : "polite"}
+    >
       <div className="rounded-3xl border border-border bg-card p-5 sm:p-7">
         <div className="flex flex-col items-start gap-5 sm:flex-row sm:items-center">
           <ScoreRing score={report.score} />
@@ -179,18 +191,24 @@ export const ReportView = memo(function ReportView({
             {report.pages.map((page, index) => (
               <span key={page.url}>
                 {index > 0 ? ", " : null}
-                <a
-                  href={page.url}
-                  className="text-foreground underline decoration-border underline-offset-4 hover:decoration-gold"
-                >
-                  {page.label}
-                </a>
+                {sample ? (
+                  <span className="text-foreground">{page.label}</span>
+                ) : (
+                  <a
+                    href={page.url}
+                    className="text-foreground underline decoration-border underline-offset-4 hover:decoration-gold"
+                  >
+                    {page.label}
+                  </a>
+                )}
               </span>
             ))}
             .
           </p>
         ) : null}
       </div>
+
+      {children}
 
       <h3 className="mt-8 text-lg font-semibold">The checklist</h3>
       <ol className="mt-3 overflow-hidden rounded-3xl border border-border bg-card">
