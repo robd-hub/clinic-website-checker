@@ -77,14 +77,24 @@ export type LeadFinding = {
   quotes: Quote[];
 };
 
+/**
+ * mockup: the free before-and-after request.
+ * report: "email me this report".
+ * manual: the automatic check couldn't open the site, so Rob checks it by hand.
+ */
+export type LeadKind = "mockup" | "report" | "manual";
+
 export type Lead = {
   id: string;
   createdAt: string;
+  kind: LeadKind;
   name: string;
   email: string;
   url: string;
-  score: number;
+  score: number | null;
   verdict: string;
   findings: LeadFinding[];
   pages: string[];
+  /** For a manual check: the error the visitor saw. */
+  note?: string;
 };

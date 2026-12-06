@@ -2,7 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
+import { EmailReportForm } from "@/components/email-report-form";
 import { LeadForm } from "@/components/lead-form";
+import { ManualCheckForm } from "@/components/manual-check-form";
+import { NextSteps } from "@/components/next-steps";
 import { ReportView } from "@/components/report";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,19 +18,6 @@ const STEPS = [
   "Reading contact, about and fees",
   "Looking for anything out of date",
   "Writing your checklist",
-];
-
-const LOOKS_FOR = [
-  "Old COVID notices, past closure dates, a tired copyright year, or news that stopped years ago",
-  "A map that shows an error instead of the clinic",
-  "Template code left visible, such as [form id=\"1\"]",
-  "A phone number people can tap, near the top on a phone",
-  "An obvious way to book or get in touch",
-  "Repeated paragraphs and obvious spelling slips",
-  "The UK register for the profession, where it fits",
-  "A secure connection",
-  "A layout that fits a phone screen",
-  "The title and description Google shows",
 ];
 
 declare global {
@@ -44,10 +34,16 @@ function rememberCheckInAddressBar(value: string) {
 }
 
 type CheckPayload = (Report & { error?: string }) | null;
+type CheckResponse = { ok: boolean; status: number; data: CheckPayload };
 
-const inflightChecks = new Map<string, Promise<{ ok: boolean; data: CheckPayload }>>();
+const inflightChecks = new Map<string, Promise<CheckResponse>>();
 
-function requestCheck(url: string): Promise<{ ok: boolean; data: CheckPayload }> {
+/** Errors where the site itself couldn't be read, so a hand check makes sense. */
+function siteProblem(status: number): boolean {
+  return status === 0 || status === 422 || status === 504 || status >= 500;
+}
+
+function requestCheck(url: string): Promise<CheckResponse> {
   const existing = inflightChecks.get(url);
   if (existing) return existing;
   const promise = fetch("/api/check", {
@@ -57,7 +53,7 @@ function requestCheck(url: string): Promise<{ ok: boolean; data: CheckPayload }>
   })
     .then(async (response) => {
       const data = (await response.json().catch(() => null)) as CheckPayload;
-      return { ok: response.ok, data };
+      return { ok: response.ok, status: response.status, data };
     })
     .finally(() => {
       if (inflightChecks.get(url) === promise) inflightChecks.delete(url);
@@ -81,6 +77,7 @@ export function Checker({
   );
   const [step, setStep] = useState(0);
   const [error, setError] = useState("");
+  const [offerManual, setOfferManual] = useState(false);
   const [report, setReport] = useState<Report | null>(null);
   const autoRan = useRef<string | null>(null);
   const requestSeq = useRef(0);
@@ -90,6 +87,7 @@ export function Checker({
     if (!trimmed) {
       setPhase("error");
       setError("Paste the clinic website address first.");
+      setOfferManual(false);
       return;
     }
     const seq = ++requestSeq.current;
@@ -99,14 +97,16 @@ export function Checker({
     setStep(0);
     setPhase("loading");
     setError("");
+    setOfferManual(false);
     setReport(null);
     rememberCheckInAddressBar(trimmed);
     try {
-      const { ok, data } = await requestCheck(trimmed);
+      const { ok, status, data } = await requestCheck(trimmed);
       if (requestSeq.current !== seq) return;
       if (!ok || !data || typeof data.score !== "number") {
         setPhase("error");
         setError(data?.error || "We couldn't check that site. Try again in a moment.");
+        setOfferManual(siteProblem(ok ? 500 : status));
         return;
       }
       setReport(data);
@@ -115,6 +115,7 @@ export function Checker({
       if (requestSeq.current !== seq) return;
       setPhase("error");
       setError("We couldn't check that site. Try again in a moment.");
+      setOfferManual(true);
     }
   }, []);
 
@@ -122,6 +123,12 @@ export function Checker({
     if (shell) return;
     document.documentElement.removeAttribute("data-autocheck");
   }, [shell]);
+
+  useEffect(() => {
+    if (shell) return;
+    // Lets CSS hide the landing sections, which live outside this component.
+    document.documentElement.setAttribute("data-check-state", phase);
+  }, [phase, shell]);
 
   useEffect(() => {
     const next = runnableQueryUrl(initialUrl);
@@ -224,39 +231,25 @@ export function Checker({
           </ol>
 
           {phase === "error" ? (
-            <p className="mt-6 rounded-2xl border border-bad/40 bg-bad/10 px-4 py-3 text-sm leading-relaxed text-foreground" role="alert">
-              {error}
-            </p>
+            <div className="mt-6">
+              <p className="rounded-2xl border border-bad/40 bg-bad/10 px-4 py-3 text-sm leading-relaxed text-foreground" role="alert">
+                {error}
+              </p>
+              {offerManual && shareUrl ? <ManualCheckForm key={shareUrl} url={shareUrl} reason={error} /> : null}
+            </div>
           ) : null}
         </div>
       </section>
 
-      <div className="mx-auto max-w-3xl px-5 py-12 sm:py-16">
-        {report ? (
-          <>
-            <ReportView report={report} linkValue={shareUrl} />
-            <LeadForm report={report} />
-          </>
-        ) : phase === "loading" ? null : (
-          <section id="check-overview">
-            <h2 className="text-2xl font-semibold tracking-tight">What the check looks at</h2>
-            <p className="mt-3 max-w-xl text-base leading-relaxed text-muted-foreground">
-              Ten things that make a clinic site feel closed, hard to call, or out of date. Each one
-              that needs work includes what we found, and why it matters to patients.
-            </p>
-            <ol className="mt-6 grid gap-3 sm:grid-cols-2">
-              {LOOKS_FOR.map((item, index) => (
-                <li key={item} className="rounded-2xl border border-border bg-card px-4 py-4 text-sm leading-relaxed">
-                  <span className="mb-1 block text-xs font-semibold text-gold">
-                    {String(index + 1).padStart(2, "0")}
-                  </span>
-                  {item}
-                </li>
-              ))}
-            </ol>
-          </section>
-        )}
-      </div>
+      {report ? (
+        <div className="mx-auto max-w-3xl px-5 pt-12 sm:pt-16">
+          <ReportView report={report} linkValue={shareUrl}>
+            <NextSteps score={report.score} />
+          </ReportView>
+          <LeadForm report={report} />
+          <EmailReportForm report={report} />
+        </div>
+      ) : null}
     </div>
   );
 }

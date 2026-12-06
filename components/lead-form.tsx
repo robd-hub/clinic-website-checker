@@ -23,6 +23,7 @@ export function LeadForm({ report }: { report: Report }) {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
+          kind: "mockup",
           name,
           email,
           url: report.finalUrl,
@@ -55,6 +56,23 @@ export function LeadForm({ report }: { report: Report }) {
       <p className="mt-3 max-w-xl text-base leading-relaxed text-muted-foreground">
         Send your name and email. Rob will redraw the homepage from your own photos and words, and
         send both versions so you can see the difference. No call, and no obligation.
+      </p>
+      <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted-foreground">
+        See Rob&apos;s recent work for{" "}
+        <a
+          href="https://designimp.com/work/ayuri-beauty"
+          className="text-foreground underline decoration-gold/50 underline-offset-4 hover:decoration-gold"
+        >
+          Ayuri Beauty
+        </a>{" "}
+        and{" "}
+        <a
+          href="https://designimp.com/work/wellsway"
+          className="text-foreground underline decoration-gold/50 underline-offset-4 hover:decoration-gold"
+        >
+          WellSway Dance Studio
+        </a>
+        .
       </p>
 
       {status === "sent" ? (

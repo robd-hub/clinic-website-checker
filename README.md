@@ -64,10 +64,17 @@ Copy `.env.example` to `.env.local`. Everything is optional. The checker runs wi
 | `CHECKER_LLM_MODEL` | Defaults to `gpt-4o-mini`. |
 | `LEADS_WEBHOOK_URL` | POST each before-and-after enquiry here as JSON. Use this on Vercel. |
 | `BLOB_READ_WRITE_TOKEN` | If you connect a Vercel Blob store, enquiries are also saved as private JSON files under `leads/`. |
+| `RESEND_API_KEY` | Sends "Email me this report" copies straight away through [Resend](https://resend.com). Without it, the request is saved like any other enquiry and you send the copy by hand. |
+| `REPORT_FROM_EMAIL` | The sender for those copies, such as `Rob at Design Imp <rob@designimp.com>`. The domain must be verified in Resend. |
+| `REPORT_REPLY_TO` | Defaults to `rob@designimp.com`. |
 
 ## Where enquiries go
 
-The results page asks for a name and email: “Get a free before-and-after of your homepage”. Each submission stores the website, score, checklist, name, email, and time.
+There are three kinds of enquiry, marked by `kind`:
+
+- `mockup`: the results page form, “Get a free before-and-after of your homepage”. Name, email, website, score, checklist, and time.
+- `report`: “Email me this report”. Email, website, score, checklist, and time. If Resend is set up the copy is sent automatically; otherwise send it by hand.
+- `manual`: shown when the automatic check couldn't open a site (blocked, timed out, or down). Email, website, and the error the visitor saw, in `note`. Check the site by hand and reply.
 
 The app tries three places, and uses every one that is configured:
 
@@ -83,6 +90,7 @@ The JSON looks like this:
 {
   "id": "…",
   "createdAt": "2026-11-25T16:00:00.000Z",
+  "kind": "mockup",
   "name": "Alex Patel",
   "email": "alex@clinic.co.uk",
   "url": "https://www.example-clinic.co.uk/",
@@ -95,7 +103,7 @@ The JSON looks like this:
 
 ### Send them to a Google Sheet
 
-1. Create a sheet with a header row: `When`, `Name`, `Email`, `Website`, `Score`, `Verdict`, `Findings`.
+1. Create a sheet with a header row: `When`, `Kind`, `Name`, `Email`, `Website`, `Score`, `Verdict`, `Findings`.
 2. In the sheet, Extensions → Apps Script, and paste:
 
 ```javascript
@@ -108,6 +116,7 @@ function doPost(e) {
     .join("\n");
   sheet.appendRow([
     data.createdAt,
+    data.kind || "mockup",
     data.name,
     data.email,
     data.url,

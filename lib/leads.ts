@@ -77,6 +77,7 @@ export async function saveLead(lead: Lead): Promise<LeadSaveResult> {
     console.info(
       JSON.stringify({
         kind: "clinic-check-lead",
+        leadKind: lead.kind,
         id: lead.id,
         createdAt: lead.createdAt,
         name: lead.name,
